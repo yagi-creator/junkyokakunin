@@ -42,6 +42,14 @@
     令書: '令和書籍'
   };
 
+  // 県の私立学校名簿などで設置区分を確認した、校名に「私立」が付かない学校。
+  const PRIVATE_SCHOOL_NAMES = new Set([
+    'ぐんま国際アカデミー初等部',
+    'ぐんま国際アカデミー中等部',
+    '幕張インターナショナルスクール',
+    'LCA国際小学校'
+  ]);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startApp);
   } else {
@@ -64,7 +72,7 @@
     const publisher = document.getElementById('reversePublisher');
     const resultInfo = document.getElementById('reverseResultInfo');
     const results = document.getElementById('reverseResults');
-    let areas = [];
+    let eligibleRecords = [];
   
     function showMode(reverse) {
       forwardPanel.hidden = reverse;
@@ -81,7 +89,7 @@
   
     function updateSubjects() {
       const names = new Set();
-      for (const record of areas) {
+      for (const record of eligibleRecords) {
         const key = level.value;
         if (!record[key + 'Adoption']) continue;
         for (const [name, value] of Object.entries(record[key])) {
@@ -96,7 +104,7 @@
   
     function updatePublishers() {
       const values = new Set();
-      for (const record of areas) {
+      for (const record of eligibleRecords) {
         const value = subjectPublisher(record, subject.value);
         if (value) values.add(value);
       }
@@ -123,37 +131,58 @@
         results.innerHTML = '';
         return;
       }
-  
+
       const prefectures = new Map();
-      for (const record of areas) {
+      for (const record of eligibleRecords) {
         if (subjectPublisher(record, subject.value) !== publisher.value) continue;
-        if (!prefectures.has(record.prefecture)) prefectures.set(record.prefecture, new Map());
-        const locations = prefectures.get(record.prefecture);
+        if (!prefectures.has(record.prefecture)) {
+          prefectures.set(record.prefecture, { areas: new Map(), schools: new Map() });
+        }
+        const group = prefectures.get(record.prefecture);
         const locationKey = readingKey(record.location);
-        if (!locations.has(locationKey)) {
-          locations.set(locationKey, {
-            name: record.location,
-            source: record[level.value + 'Adoption']
-          });
+        if (record.schoolName) {
+          const name = record.schoolName.replace(/^私立\s+/u, '');
+          const key = locationKey + '|' + schoolReadingKey(record.schoolName);
+          if (!group.schools.has(key)) group.schools.set(key, { name, location: record.location.replace(/^【|】$/gu, '') });
+        } else if (!group.areas.has(locationKey)) {
+          group.areas.set(locationKey, { name: record.location });
         }
       }
-  
-      const count = [...prefectures.values()].reduce((total, locations) => total + locations.size, 0);
-      resultInfo.textContent = count
-        ? `${prefectures.size}都道府県・${count.toLocaleString('ja-JP')}地域`
-        : '該当する市区町村・採択地区はありません。';
-      results.innerHTML = [...prefectures].map(([prefecture, locations]) => `
-        <details class="reverse-prefecture">
-          <summary>${escapeHtml(prefecture)} <span class="reverse-count">${locations.size}地域</span></summary>
-          <ul class="reverse-locations">
-            ${[...locations.values()].map(({name, source}) => `<li>
-              <span>${escapeHtml(name)}</span>
-              <a class="source-link" href="${escapeHtml(source.url)}" aria-label="${escapeHtml(name)}の採択表（PDF）" target="_blank" rel="noopener">採択表</a>
-            </li>`).join('')}
-          </ul>
-        </details>`).join('');
+
+      const groups = [...prefectures.values()];
+      const totals = {
+        areas: groups.reduce((count, group) => count + group.areas.size, 0),
+        schools: groups.reduce((count, group) => count + group.schools.size, 0)
+      };
+      resultInfo.textContent = groups.length
+        ? prefectures.size + '都道府県・' + formatReverseCounts(totals.areas, totals.schools)
+        : '該当する市区町村・採択地区や私立学校はありません。';
+      results.innerHTML = [...prefectures].map(([prefecture, group]) => renderPrefecture(prefecture, group)).join('');
     }
-  
+
+    function formatReverseCounts(areas, schools) {
+      return '公立 ' + areas.toLocaleString('ja-JP') + '地域・私立 ' + schools.toLocaleString('ja-JP') + '校';
+    }
+
+    function renderPrefecture(prefecture, { areas, schools }) {
+      return '<details class="reverse-prefecture">' +
+        '<summary>' + escapeHtml(prefecture) + ' <span class="reverse-count">' +
+        formatReverseCounts(areas.size, schools.size) + '</span></summary>' +
+        renderGroup('公立の市区町村・採択地区', areas) +
+        renderGroup('私立学校', schools) +
+        '</details>';
+    }
+
+    function renderGroup(label, entries) {
+      if (!entries.size) return '';
+      const items = [...entries.values()].map(({ name, location }) =>
+        '<li><span>' + escapeHtml(name) + '</span>' +
+        (location ? '<span class="reverse-location">' + escapeHtml(location) + '</span>' : '') +
+        '</li>').join('');
+      return '<section class="reverse-group"><h3>' + escapeHtml(label) + '</h3>' +
+        '<ul class="reverse-list">' + items + '</ul></section>';
+    }
+
     forwardButton.addEventListener('click', () => showMode(false));
     reverseButton.addEventListener('click', () => showMode(true));
     level.addEventListener('change', updateSubjects);
@@ -162,9 +191,9 @@
   
     return {
       load(records) {
-        areas = records.filter(record => record.schoolType === '公立' && !record.schoolName &&
-          record.prefecture && record.location && hasConfirmedAdoption(record));
-        if (!areas.length) {
+        eligibleRecords = records.filter(record => record.prefecture && hasConfirmedAdoption(record) &&
+          ((record.schoolType === '公立' && !record.schoolName && record.location) || isPrivateSchool(record)));
+        if (!eligibleRecords.length) {
           resultInfo.textContent = '逆引きできる2027年度の採択データがありません。';
           return;
         }
@@ -175,6 +204,12 @@
         resultInfo.textContent = '採択データを読み込めませんでした。ページを再読み込みしてください。';
       }
     };
+  }
+
+  function isPrivateSchool(record) {
+    if (record.schoolType !== '国私立') return false;
+    const name = record.schoolName.normalize('NFKC');
+    return /^私立\s/u.test(name) || PRIVATE_SCHOOL_NAMES.has(name);
   }
 
   function bindEvents() {
@@ -284,8 +319,8 @@
   function normalizeRecord(item, index, sourceKey, adoptions) {
     const id = normalizeText(item.id) || normalizeText(sourceKey) || ('row_' + (index + 1));
     const adoption = Object.hasOwn(adoptions, id) ? adoptions[id] : {};
-    const elementaryAdoption = resolveAdoption(adoption.elementary, adoption.source, adoption.page);
-    const juniorAdoption = resolveAdoption(adoption.junior, adoption.source, adoption.page);
+    const elementaryAdoption = resolveAdoption(adoption.elementary, adoption.source);
+    const juniorAdoption = resolveAdoption(adoption.junior, adoption.source);
     const prefecture = normalizeText(item.prefecture);
     const location = normalizeText(adoption.location || item.location);
     const schoolName = normalizeText(adoption.schoolName || item.schoolName);
@@ -318,14 +353,13 @@
     };
   }
 
-  function resolveAdoption(subjects, sourceId, pageNumber) {
+  function resolveAdoption(subjects, sourceId) {
     if (!isPlainObject(subjects) || !Object.keys(subjects).length || !Object.hasOwn(sources, sourceId)) {
       return null;
     }
     const source = sources[sourceId];
     if (!source?.label || !/^https:\/\//i.test(source.url)) return null;
-    const page = Number.isInteger(pageNumber) && pageNumber > 0 ? '#page=' + pageNumber : '';
-    return { subjects: subjects, label: source.label, url: source.url + page };
+    return { subjects: subjects };
   }
 
   function compareRecords(a, b) {
@@ -592,16 +626,16 @@
   }
 
   function renderCard(record) {
-    const typeClass = record.schoolType === '公立' ? 'tag-public' : 'tag-private';
+    const type = record.schoolType === '公立' ? 'public' : 'private';
     const chu3English = getChu3EnglishPublisher(record);
     const locationNote = buildLocationNote(record);
 
     return `
-      <div class="card">
+      <div class="card${adoptionsPath ? ' card-' + type : ''}">
         <div class="card-header">
           <div class="card-title">${escapeHtml(record.displayName)}</div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-            <span class="tag ${typeClass}">${escapeHtml(record.schoolType)}</span>
+            <span class="tag tag-${type}">${escapeHtml(record.schoolType)}</span>
             ${record.prefecture ? `<span class="pref-tag">${escapeHtml(record.prefecture)}</span>` : ''}
           </div>
         </div>
@@ -616,10 +650,6 @@
 
   function renderSchoolSection(label, className, subjects, isJhs, chu3English, adoption) {
     if (adoptionsPath && (!Object.keys(subjects).length || !canShowSection(adoption))) return '';
-
-    const sourceLine = adoption
-      ? `<p class="source-line"><a class="source-link" href="${escapeHtml(adoption.url)}" target="_blank" rel="noopener">${escapeHtml(adoption.label)}</a></p>`
-      : '';
 
     const entries = Object.keys(subjects).map(function (key) {
       return [key, subjects[key]];
@@ -645,7 +675,6 @@
     return `
       <div class="school-section">
         <span class="section-label ${className}">${escapeHtml(label)}</span>
-        ${sourceLine}
         <div class="subjects ${isJhs ? 'jhs' : ''}">
           ${bodyHtml}
         </div>
