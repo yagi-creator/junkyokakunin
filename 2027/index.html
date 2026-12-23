@@ -6,24 +6,24 @@
 <title>2027年度 全国教科書採択一覧</title>
 <style>
   :root {
-    --primary: #ad430f;
-    --primary-dark: #83310e;
-    --primary-light: #ffeddf;
-    --secondary: #f5a623;
-    --accent: #e74c3c;
-    --bg: #fff8f2;
+    --primary: #486352;
+    --primary-dark: #354c3e;
+    --primary-light: #e9efe7;
+    --accent: #a73e41;
+    --bg: #f5f7f3;
     --card: #fff;
-    --border: #dfcfc3;
-    --text: #372823;
-    --text-light: #66554e;
+    --border: #cbd6ca;
+    --text: #26342c;
+    --text-light: #4c5b51;
     --card-public: #edf8ef;
     --card-public-border: #b9dbc4;
     --card-private: #f6effb;
     --card-private-border: #dac4e9;
-    --tag-public: #216446;
-    --tag-private: #713d87;
-    --elem-color: #8c3c11;
-    --jhs-color: #953a2e;
+    --tag-public: #286249;
+    --tag-private: #694179;
+    --tag-prefecture: #4c5850;
+    --elem-color: #605c32;
+    --jhs-color: #754858;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -141,7 +141,7 @@
   .card-public { background: var(--card-public); border-color: var(--card-public-border); }
   .card-private { background: var(--card-private); border-color: var(--card-private-border); }
   .card:hover {
-    box-shadow: 0 4px 16px rgba(101,47,19,0.15);
+    box-shadow: 0 4px 16px rgba(53,76,62,0.15);
     transform: translateY(-2px);
   }
   .card-header {
@@ -165,12 +165,13 @@
     font-weight: 600;
     white-space: nowrap;
   }
-  .tag-public { background: #eafaf1; color: var(--tag-public); border: 1px solid #a9dfbf; }
-  .tag-private { background: #f5eef8; color: var(--tag-private); border: 1px solid #d7bde2; }
+  .tag-public { background: var(--tag-public); color: #fff; }
+  .tag-private { background: var(--tag-private); color: #fff; }
   .pref-tag {
     font-size: 0.72rem;
-    color: var(--text-light);
-    background: var(--primary-light);
+    font-weight: 600;
+    color: #fff;
+    background: var(--tag-prefecture);
     padding: 2px 8px;
     border-radius: 10px;
     white-space: nowrap;
@@ -190,12 +191,12 @@
     display: inline-block;
   }
   .section-label.elem {
-    background: #ffeddf;
-    color: var(--elem-color);
+    background: var(--elem-color);
+    color: #fff;
   }
   .section-label.jhs {
-    background: #fdedec;
-    color: var(--jhs-color);
+    background: var(--jhs-color);
+    color: #fff;
   }
   .subjects {
     display: grid;
@@ -210,7 +211,7 @@
     padding: 4px 2px;
     border-radius: 6px;
     border: 1px solid var(--border);
-    background: #fafbfd;
+    background: #fff;
   }
   .subject-name {
     font-size: 0.6rem;
