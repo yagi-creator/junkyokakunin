@@ -4,6 +4,8 @@
   const script = document.currentScript;
   const referencePath = script?.dataset.reference || './data/db.json';
   const adoptionsPath = script?.dataset.adoptions;
+  const readingsPath = script?.dataset.readings;
+  let readings = {};
   let sources = {};
   let referenceCount = 0;
   let ready = false;
@@ -12,6 +14,7 @@
 
   const state = {
     keyword: '',
+    normalizedKeyword: '',
     prefecture: '',
     schoolType: 'all',
     includeReference: false
@@ -53,6 +56,7 @@
     if (searchInput) {
       searchInput.addEventListener('input', function (e) {
         state.keyword = normalizeText(e.target.value).toLowerCase();
+        state.normalizedKeyword = normalizeSearch(state.keyword);
         applyFilters();
       });
     }
@@ -81,9 +85,10 @@
     setResultInfo('データを読み込み中...');
 
     try {
-      const [rawDB, edition] = await Promise.all([
+      const [rawDB, edition, readingIndex] = await Promise.all([
         loadJson(referencePath),
-        adoptionsPath ? loadJson(adoptionsPath) : Promise.resolve(null)
+        adoptionsPath ? loadJson(adoptionsPath) : Promise.resolve(null),
+        loadReadings()
       ]);
       if (adoptionsPath && (!isPlainObject(edition) || !isPlainObject(edition.sources) ||
         !isPlainObject(edition.records) || !Array.isArray(edition.additions))) {
@@ -92,6 +97,7 @@
 
       window.DB = rawDB;
       sources = edition ? edition.sources : {};
+      readings = readingIndex;
       const baselineRecords = normalizeDB(rawDB, edition ? edition.records : {});
       const addedRecords = edition ? normalizeDB(edition.additions, edition.records) : [];
       referenceCount = baselineRecords.length;
@@ -110,6 +116,17 @@
       throw new Error(path + ' の読み込みに失敗しました（' + response.status + '）');
     }
     return response.json();
+  }
+
+  async function loadReadings() {
+    if (!readingsPath) return {};
+    try {
+      const index = await loadJson(readingsPath);
+      return isPlainObject(index) ? index : {};
+    } catch (error) {
+      console.warn('かな検索用データを読み込めませんでした', error);
+      return {};
+    }
   }
 
   function normalizeDB(data, adoptions) {
@@ -141,6 +158,7 @@
     const location = normalizeText(adoption.location || item.location);
     const schoolName = normalizeText(adoption.schoolName || item.schoolName);
     const schoolType = normalizeSchoolType(item.schoolType);
+    const aliases = Array.isArray(adoption.aliases) ? adoption.aliases : [];
 
     const elementaryRaw = elementaryAdoption?.subjects || (isPlainObject(item.elementary) ? item.elementary : {});
     const juniorRaw = juniorAdoption?.subjects || (isPlainObject(item.junior) ? item.junior : {});
@@ -151,7 +169,8 @@
       id: id,
       elementaryAdoption: elementaryAdoption,
       juniorAdoption: juniorAdoption,
-      aliases: Array.isArray(adoption.aliases) ? adoption.aliases : [],
+      aliases: aliases,
+      searchReadings: lookupReadings(prefecture, location, schoolName, aliases),
       prefectureCode: toNumber(item.prefectureCode, 9999),
       prefecture: prefecture,
       adoptionAreaCode: toNumber(item.adoptionAreaCode, 9999),
@@ -350,9 +369,32 @@
   }
 
   function matchKeyword(record) {
-    if (!state.keyword) return true;
-    if (!adoptionsPath) return buildSearchText(record).includes(state.keyword);
-    return normalizeSearch(buildSearchText(record)).includes(normalizeSearch(state.keyword));
+    if (!state.normalizedKeyword) return true;
+    if (record.searchReadings.some(reading => reading.includes(state.normalizedKeyword))) return true;
+    return normalizeSearch(buildSearchText(record)).includes(state.normalizedKeyword);
+  }
+
+  function lookupReadings(prefecture, location, schoolName, aliases) {
+    const locations = readings.locations?.[prefecture];
+    const schools = readings.schools?.[prefecture];
+    const result = [
+      readings.prefectures?.[prefecture],
+      locations?.[readingKey(location)],
+      schools?.[schoolReadingKey(schoolName)]
+    ];
+    for (const alias of aliases) {
+      result.push(locations?.[readingKey(alias)], schools?.[schoolReadingKey(alias)]);
+    }
+    return result.filter(value => typeof value === 'string' && value).map(normalizeSearch);
+  }
+
+  function readingKey(value) {
+    return normalizeText(value).normalize('NFKC').replace(/[【】\s]/gu, '');
+  }
+
+  function schoolReadingKey(value) {
+    const name = normalizeText(value).normalize('NFKC');
+    return readingKey(name.replace(/^(?:私立|国立|府立|県立|道立|都立|市立|区立|町立|村立|組合立)\s+/u, ''));
   }
 
   function buildSearchText(record) {
@@ -384,7 +426,8 @@
   }
 
   function normalizeSearch(value) {
-    return value.normalize('NFKC').replace(/\s+/gu, '');
+    return value.normalize('NFKC').replace(/\s+/gu, '')
+      .replace(/[ァ-ヶヽヾ]/gu, kana => String.fromCharCode(kana.charCodeAt(0) - 0x60));
   }
 
   function canShowSection(confirmedAdoption) {
