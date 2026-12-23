@@ -13,6 +13,15 @@
 
 2027年度版に掲載がない行は、「2026年度の参考情報も表示」を選んだ場合に前年の参考情報として表示します。
 
+## かな検索
+
+漢字、ひらがな、カタカナで市区町村・採択地区・掲載校を検索できます。かなの全角・半角を区別しません。
+
+`data/readings.json` に検索用の読みを収録しています。都道府県ごとの `locations` は市区町村・採択地区名、`schools` は設置区分の接頭語と空白を除いた校名をキーにしています。
+
+- 地名の出典は[デジタル庁のアドレス・ベース・レジストリ](https://www.digital.go.jp/policies/base_registry_address)（CC BY 4.0）と[localgovjp](https://github.com/code4fukui/localgovjp)（CC0）です。検索用に採択表の地名を抽出し、ひらがなに統一して表記違いを補いました。
+- 学校名の読みは[中学受験スタディ](https://www.study1.jp/)などで確認できた読みと、[Kuromoji](https://github.com/takuyaa/kuromoji.js)で生成・補正した検索用の読みを使用します。
+
 ## 起動
 
 プロジェクトのルートをHTTPで配信します。Pythonが使える場合は `python -m http.server 8000` を実行し、2027年度版は `http://localhost:8000/2027/` を開きます。
