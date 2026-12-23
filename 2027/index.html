@@ -6,19 +6,24 @@
 <title>2027年度 全国教科書採択一覧</title>
 <style>
   :root {
-    --primary: #1a5f9e;
-    --primary-light: #e8f2fb;
+    --primary: #ad430f;
+    --primary-dark: #83310e;
+    --primary-light: #ffeddf;
     --secondary: #f5a623;
     --accent: #e74c3c;
-    --bg: #f4f7fb;
-    --card: #ffffff;
-    --border: #d0dce8;
-    --text: #2c3e50;
-    --text-light: #6b7c93;
-    --tag-public: #27ae60;
-    --tag-private: #8e44ad;
-    --elem-color: #2980b9;
-    --jhs-color: #c0392b;
+    --bg: #fff8f2;
+    --card: #fff;
+    --border: #dfcfc3;
+    --text: #372823;
+    --text-light: #66554e;
+    --card-public: #edf8ef;
+    --card-public-border: #b9dbc4;
+    --card-private: #f6effb;
+    --card-private-border: #dac4e9;
+    --tag-public: #216446;
+    --tag-private: #713d87;
+    --elem-color: #8c3c11;
+    --jhs-color: #953a2e;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -28,7 +33,7 @@
     min-height: 100vh;
   }
   header {
-    background: linear-gradient(135deg, var(--primary) 0%, #0d3d6e 100%);
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
     color: white;
     padding: 20px 24px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);
@@ -40,7 +45,6 @@
   }
   header p {
     font-size: 0.8rem;
-    opacity: 0.8;
     margin-top: 4px;
   }
   .search-bar {
@@ -134,13 +138,16 @@
     box-shadow: 0 1px 4px rgba(0,0,0,0.06);
     transition: box-shadow 0.2s, transform 0.2s;
   }
+  .card-public { background: var(--card-public); border-color: var(--card-public-border); }
+  .card-private { background: var(--card-private); border-color: var(--card-private-border); }
   .card:hover {
-    box-shadow: 0 4px 16px rgba(26,95,158,0.15);
+    box-shadow: 0 4px 16px rgba(101,47,19,0.15);
     transform: translateY(-2px);
   }
   .card-header {
     padding: 12px 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid;
+    border-bottom-color: inherit;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -183,7 +190,7 @@
     display: inline-block;
   }
   .section-label.elem {
-    background: #ebf5fb;
+    background: #ffeddf;
     color: var(--elem-color);
   }
   .section-label.jhs {
@@ -250,8 +257,7 @@
     padding: 12px 24px; font-size: 0.88rem; line-height: 1.6;
     background: var(--primary-light); color: var(--text);
   }
-  .edition-notice a, .source-link { color: #154b81; text-underline-offset: 0.15em; }
-  .source-line { font-size: 0.75rem; margin: 4px 0 6px; }
+  .edition-notice a { color: var(--primary-dark); text-underline-offset: 0.15em; }
   .search-modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; }
   .search-modes [aria-pressed="true"] {
     background: var(--primary); border-color: var(--primary); color: #fff;
@@ -264,13 +270,16 @@
   .reverse-results { display: grid; gap: 8px; max-width: 52rem; }
   .reverse-prefecture { border: 1px solid var(--border); border-radius: 8px; background: #fff; }
   .reverse-prefecture summary { padding: 12px; cursor: pointer; font-weight: 600; }
-  .reverse-count { margin-inline-start: 0.5em; font-weight: 400; color: var(--primary); }
-  .reverse-locations { list-style: none; padding: 0 12px; margin: 0; }
-  .reverse-locations li {
-    display: flex; gap: 12px; justify-content: space-between; align-items: baseline;
-    padding: 8px 0; border-top: 1px solid var(--border);
+  .reverse-count { margin-inline-start: 0.5em; font-size: 0.86rem; font-weight: 400; color: var(--primary); }
+  .reverse-group { padding: 8px 12px 4px; border-top: 1px solid var(--border); }
+  .reverse-group h3 { margin: 0 0 4px; font-size: 0.85rem; }
+  .reverse-list { list-style: none; padding: 0; margin: 0; }
+  .reverse-list li {
+    display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px;
+    justify-content: space-between; align-items: baseline; padding: 6px 0;
   }
-  .reverse-locations a { flex-shrink: 0; font-size: 0.85rem; }
+  .reverse-list li + li { border-top: 1px solid var(--border); }
+  .reverse-location { font-size: 0.85rem; color: var(--text-light); }
   @media (max-width: 600px) {
     .search-modes { padding: 10px 14px; }
     .reverse-panel { padding: 4px 14px 20px; }
@@ -338,12 +347,12 @@
       <select id="reversePublisher" disabled><option value="">出版社を選択</option></select>
     </label>
   </div>
-  <p class="reverse-scope">2027年度の公立の市区町村・採択地区が対象です。</p>
+  <p class="reverse-scope">2027年度の採択表に掲載された公立の市区町村・採択地区と私立学校を集計します。</p>
   <p class="reverse-result-info" id="reverseResultInfo" role="status">読み込み中...</p>
   <div id="reverseResults" class="reverse-results"></div>
 </section>
 </main>
 
-<script src="../js/app.js?v=reverse-2" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
+<script src="../js/app.js?v=orange-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
 </body>
 </html>
