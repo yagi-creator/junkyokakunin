@@ -5,6 +5,7 @@
   const referencePath = script?.dataset.reference || './data/db.json';
   const adoptionsPath = script?.dataset.adoptions;
   let sources = {};
+  let referenceCount = 0;
   let ready = false;
   let allRecords = [];
   let filteredRecords = [];
@@ -84,13 +85,17 @@
         loadJson(referencePath),
         adoptionsPath ? loadJson(adoptionsPath) : Promise.resolve(null)
       ]);
-      if (adoptionsPath && (!isPlainObject(edition) || !isPlainObject(edition.sources) || !isPlainObject(edition.records))) {
+      if (adoptionsPath && (!isPlainObject(edition) || !isPlainObject(edition.sources) ||
+        !isPlainObject(edition.records) || !Array.isArray(edition.additions))) {
         throw new Error('2027年度の採択データの形式を確認してください');
       }
 
       window.DB = rawDB;
       sources = edition ? edition.sources : {};
-      allRecords = normalizeDB(rawDB, edition ? edition.records : {});
+      const baselineRecords = normalizeDB(rawDB, edition ? edition.records : {});
+      const addedRecords = edition ? normalizeDB(edition.additions, edition.records) : [];
+      referenceCount = baselineRecords.length;
+      allRecords = baselineRecords.concat(addedRecords).sort(compareRecords);
       ready = true;
       applyFilters();
     } catch (error) {
@@ -124,14 +129,14 @@
       });
     }
 
-    return records.sort(compareRecords);
+    return records;
   }
 
   function normalizeRecord(item, index, sourceKey, adoptions) {
     const id = normalizeText(item.id) || normalizeText(sourceKey) || ('row_' + (index + 1));
     const adoption = Object.hasOwn(adoptions, id) ? adoptions[id] : {};
-    const elementaryAdoption = resolveAdoption(adoption.elementary);
-    const juniorAdoption = resolveAdoption(adoption.junior);
+    const elementaryAdoption = resolveAdoption(adoption.elementary, adoption.source, adoption.page);
+    const juniorAdoption = resolveAdoption(adoption.junior, adoption.source, adoption.page);
     const prefecture = normalizeText(item.prefecture);
     const location = normalizeText(adoption.location || item.location);
     const schoolName = normalizeText(adoption.schoolName || item.schoolName);
@@ -162,14 +167,14 @@
     };
   }
 
-  function resolveAdoption(adoption) {
-    if (!adoption || !isPlainObject(adoption.subjects) || !Object.keys(adoption.subjects).length || !Object.hasOwn(sources, adoption.source)) {
+  function resolveAdoption(subjects, sourceId, pageNumber) {
+    if (!isPlainObject(subjects) || !Object.keys(subjects).length || !Object.hasOwn(sources, sourceId)) {
       return null;
     }
-    const source = sources[adoption.source];
+    const source = sources[sourceId];
     if (!source?.label || !/^https:\/\//i.test(source.url)) return null;
-    const page = Number.isInteger(adoption.page) && adoption.page > 0 ? '#page=' + adoption.page : '';
-    return { subjects: adoption.subjects, label: source.label, url: source.url + page };
+    const page = Number.isInteger(pageNumber) && pageNumber > 0 ? '#page=' + pageNumber : '';
+    return { subjects: subjects, label: source.label, url: source.url + page };
   }
 
   function compareRecords(a, b) {
@@ -638,7 +643,7 @@
       const confirmed = records.filter(hasConfirmedAdoption).length.toLocaleString('ja-JP');
       const count = records.length.toLocaleString('ja-JP');
       setResultInfo(isInitialState
-        ? '2027年度確認済み ' + confirmed + '件 ／ 2026年度の収録データ ' + count + '件'
+        ? '2027年度 ' + confirmed + '件 ／ 2026年度 ' + referenceCount.toLocaleString('ja-JP') + '件'
         : count + '件表示（うち2027年度確認済み ' + confirmed + '件）');
       return;
     }
