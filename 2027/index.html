@@ -283,7 +283,7 @@
 </p>
 <div class="search-bar">
   <div class="search-wrap">
-    <input type="text" id="searchInput" aria-label="市区町村名・学校名で検索" placeholder="市区町村名・学校名で検索..." autocomplete="off">
+    <input type="text" id="searchInput" aria-label="市区町村名・学校名で検索" placeholder="市区町村名・学校名（かなでも検索）" autocomplete="off">
   </div>
   <select id="prefSelect" aria-label="都道府県">
     <option value="">全都道府県</option>
@@ -304,6 +304,6 @@
 <div class="results" id="results"></div>
 </main>
 
-<script src="../js/app.js" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
+<script src="../js/app.js?v=kana-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
 </body>
 </html>
