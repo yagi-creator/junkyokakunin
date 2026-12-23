@@ -1,14 +1,19 @@
 (function () {
   'use strict';
 
-  let rawDB = [];
+  const script = document.currentScript;
+  const referencePath = script?.dataset.reference || './data/db.json';
+  const adoptionsPath = script?.dataset.adoptions;
+  let sources = {};
+  let ready = false;
   let allRecords = [];
   let filteredRecords = [];
 
   const state = {
     keyword: '',
     prefecture: '',
-    schoolType: 'all'
+    schoolType: 'all',
+    includeReference: false
   };
 
   const ELEM_ORDER = [
@@ -34,6 +39,15 @@
     const searchInput = document.getElementById('searchInput');
     const prefSelect = document.getElementById('prefSelect');
     const filterButtons = document.querySelectorAll('.filter-btn');
+    const referenceToggle = document.getElementById('includeReference');
+
+    if (referenceToggle) {
+      state.includeReference = referenceToggle.checked;
+      referenceToggle.addEventListener('change', function () {
+        state.includeReference = referenceToggle.checked;
+        applyFilters();
+      });
+    }
 
     if (searchInput) {
       searchInput.addEventListener('input', function (e) {
@@ -52,9 +66,10 @@
     filterButtons.forEach(function (button) {
       button.addEventListener('click', function () {
         filterButtons.forEach(function (btn) {
-          btn.classList.remove('active');
+          const active = btn === button;
+          btn.classList.toggle('active', active);
+          if (adoptionsPath) btn.setAttribute('aria-pressed', String(active));
         });
-        button.classList.add('active');
         state.schoolType = button.dataset.filter || 'all';
         applyFilters();
       });
@@ -65,17 +80,18 @@
     setResultInfo('データを読み込み中...');
 
     try {
-      const response = await fetch('./data/db.json', { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error('db.json の読み込みに失敗しました（' + response.status + '）');
+      const [rawDB, edition] = await Promise.all([
+        loadJson(referencePath),
+        adoptionsPath ? loadJson(adoptionsPath) : Promise.resolve(null)
+      ]);
+      if (adoptionsPath && (!isPlainObject(edition) || !isPlainObject(edition.sources) || !isPlainObject(edition.records))) {
+        throw new Error('2027年度の採択データの形式を確認してください');
       }
 
-      rawDB = await response.json();
       window.DB = rawDB;
-
-      allRecords = normalizeDB(rawDB);
-      filteredRecords = [];
-
+      sources = edition ? edition.sources : {};
+      allRecords = normalizeDB(rawDB, edition ? edition.records : {});
+      ready = true;
       applyFilters();
     } catch (error) {
       console.error(error);
@@ -83,39 +99,54 @@
     }
   }
 
-  function normalizeDB(data) {
+  async function loadJson(path) {
+    const response = await fetch(path, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error(path + ' の読み込みに失敗しました（' + response.status + '）');
+    }
+    return response.json();
+  }
+
+  function normalizeDB(data, adoptions) {
     let records = [];
 
     if (Array.isArray(data)) {
       records = data.map(function (item, index) {
-        return normalizeRecord(item, index, '');
+        return normalizeRecord(item, index, '', adoptions);
       });
     } else if (isPlainObject(data)) {
       records = Object.keys(data).map(function (key, index) {
         const item = data[key];
         if (isPlainObject(item)) {
-          return normalizeRecord(item, index, key);
+          return normalizeRecord(item, index, key, adoptions);
         }
-        return normalizeRecord({}, index, key);
+        return normalizeRecord({}, index, key, adoptions);
       });
     }
 
     return records.sort(compareRecords);
   }
 
-  function normalizeRecord(item, index, sourceKey) {
+  function normalizeRecord(item, index, sourceKey, adoptions) {
+    const id = normalizeText(item.id) || normalizeText(sourceKey) || ('row_' + (index + 1));
+    const adoption = Object.hasOwn(adoptions, id) ? adoptions[id] : {};
+    const elementaryAdoption = resolveAdoption(adoption.elementary);
+    const juniorAdoption = resolveAdoption(adoption.junior);
     const prefecture = normalizeText(item.prefecture);
-    const location = normalizeText(item.location);
-    const schoolName = normalizeText(item.schoolName);
+    const location = normalizeText(adoption.location || item.location);
+    const schoolName = normalizeText(adoption.schoolName || item.schoolName);
     const schoolType = normalizeSchoolType(item.schoolType);
 
-    const elementaryRaw = isPlainObject(item.elementary) ? item.elementary : {};
-    const juniorRaw = isPlainObject(item.junior) ? item.junior : {};
+    const elementaryRaw = elementaryAdoption?.subjects || (isPlainObject(item.elementary) ? item.elementary : {});
+    const juniorRaw = juniorAdoption?.subjects || (isPlainObject(item.junior) ? item.junior : {});
 
     const displayName = schoolName || location || '名称未設定';
 
     return {
-      id: normalizeText(item.id) || normalizeText(sourceKey) || ('row_' + (index + 1)),
+      id: id,
+      elementaryAdoption: elementaryAdoption,
+      juniorAdoption: juniorAdoption,
+      aliases: Array.isArray(adoption.aliases) ? adoption.aliases : [],
       prefectureCode: toNumber(item.prefectureCode, 9999),
       prefecture: prefecture,
       adoptionAreaCode: toNumber(item.adoptionAreaCode, 9999),
@@ -129,6 +160,16 @@
       junior: normalizeSubjects(juniorRaw),
       displayName: displayName
     };
+  }
+
+  function resolveAdoption(adoption) {
+    if (!adoption || !isPlainObject(adoption.subjects) || !Object.keys(adoption.subjects).length || !Object.hasOwn(sources, adoption.source)) {
+      return null;
+    }
+    const source = sources[adoption.source];
+    if (!source?.label || !/^https:\/\//i.test(source.url)) return null;
+    const page = Number.isInteger(adoption.page) && adoption.page > 0 ? '#page=' + adoption.page : '';
+    return { subjects: adoption.subjects, label: source.label, url: source.url + page };
   }
 
   function compareRecords(a, b) {
@@ -262,6 +303,8 @@
   }
 
   function applyFilters() {
+    if (!ready) return;
+
     if (!hasActiveSearchCondition()) {
       filteredRecords = [];
       updateResultInfo(true);
@@ -270,7 +313,9 @@
     }
 
     filteredRecords = allRecords.filter(function (record) {
-      return matchPrefecture(record) && matchSchoolType(record) && matchKeyword(record);
+      return matchPrefecture(record) && matchSchoolType(record) &&
+        (!adoptionsPath || state.includeReference || hasConfirmedAdoption(record)) &&
+        matchKeyword(record);
     });
 
     updateResultInfo(false);
@@ -285,6 +330,10 @@
     );
   }
 
+  function hasConfirmedAdoption(record) {
+    return Boolean(record.elementaryAdoption || record.juniorAdoption);
+  }
+
   function matchPrefecture(record) {
     if (!state.prefecture) return true;
     return record.prefecture === state.prefecture;
@@ -297,21 +346,24 @@
 
   function matchKeyword(record) {
     if (!state.keyword) return true;
-    return buildSearchText(record).includes(state.keyword);
+    if (!adoptionsPath) return buildSearchText(record).includes(state.keyword);
+    return normalizeSearch(buildSearchText(record)).includes(normalizeSearch(state.keyword));
   }
 
   function buildSearchText(record) {
-    const elementaryText = Object.keys(record.elementary).map(function (subject) {
-      const val = record.elementary[subject];
+    const elementary = canShowSection(record.elementaryAdoption) ? record.elementary : {};
+    const junior = canShowSection(record.juniorAdoption) ? record.junior : {};
+    const elementaryText = Object.keys(elementary).map(function (subject) {
+      const val = elementary[subject];
       return [subject, val.publisher, val.note].join(' ');
     }).join(' ');
 
-    const juniorText = Object.keys(record.junior).map(function (subject) {
-      const val = record.junior[subject];
+    const juniorText = Object.keys(junior).map(function (subject) {
+      const val = junior[subject];
       return [subject, val.publisher, val.note].join(' ');
     }).join(' ');
 
-    const chu3English = getChu3EnglishPublisher(record);
+    const chu3English = canShowSection(record.juniorAdoption) ? getChu3EnglishPublisher(record) : '';
 
     return [
       record.prefecture,
@@ -319,10 +371,19 @@
       record.schoolName,
       record.displayName,
       record.schoolType,
+      ...record.aliases,
       elementaryText,
       juniorText,
       chu3English
     ].join(' ').toLowerCase();
+  }
+
+  function normalizeSearch(value) {
+    return value.normalize('NFKC').replace(/\s+/gu, '');
+  }
+
+  function canShowSection(confirmedAdoption) {
+    return !adoptionsPath || state.includeReference || Boolean(confirmedAdoption);
   }
 
   function renderResults(isInitialState) {
@@ -343,7 +404,9 @@
       resultsEl.innerHTML = `
         <div class="no-results">
           <span>🔍</span>
-          該当するデータがありません
+          ${adoptionsPath && !state.includeReference
+            ? '条件に一致する2027年度の確認済みデータがありません。2026年度の参考情報も検索できます。'
+            : '該当するデータがありません'}
         </div>
       `;
       return;
@@ -367,15 +430,21 @@
           </div>
         </div>
         <div class="card-body">
-          ${renderSchoolSection('🏫 小学校', 'elem', record.elementary, false, '')}
-          ${renderSchoolSection('📖 中学校', 'jhs', record.junior, true, chu3English)}
+          ${renderSchoolSection('🏫 小学校', 'elem', record.elementary, false, '', record.elementaryAdoption)}
+          ${renderSchoolSection('📖 中学校', 'jhs', record.junior, true, chu3English, record.juniorAdoption)}
           ${locationNote ? `<p class="location-note">📍 ${escapeHtml(locationNote)}</p>` : ''}
         </div>
       </div>
     `;
   }
 
-  function renderSchoolSection(label, className, subjects, isJhs, chu3English) {
+  function renderSchoolSection(label, className, subjects, isJhs, chu3English, adoption) {
+    if (adoptionsPath && (!Object.keys(subjects).length || !canShowSection(adoption))) return '';
+
+    const sourceLine = adoption
+      ? `<p class="source-line">2027年度確認済み · <a class="source-link" href="${escapeHtml(adoption.url)}" target="_blank" rel="noopener">${escapeHtml(adoption.label)}</a></p>`
+      : adoptionsPath ? '<p class="source-line"><span class="reference-label">2026年度参考・2027年度未確認</span></p>' : '';
+
     const entries = Object.keys(subjects).map(function (key) {
       return [key, subjects[key]];
     });
@@ -400,6 +469,7 @@
     return `
       <div class="school-section">
         <span class="section-label ${className}">${escapeHtml(label)}</span>
+        ${sourceLine}
         <div class="subjects ${isJhs ? 'jhs' : ''}">
           ${bodyHtml}
         </div>
@@ -563,6 +633,15 @@
   }
 
   function updateResultInfo(isInitialState) {
+    if (adoptionsPath) {
+      const records = isInitialState ? allRecords : filteredRecords;
+      const confirmed = records.filter(hasConfirmedAdoption).length.toLocaleString('ja-JP');
+      const count = records.length.toLocaleString('ja-JP');
+      setResultInfo(isInitialState
+        ? '2027年度確認済み ' + confirmed + '件 ／ 2026年度の収録データ ' + count + '件'
+        : count + '件表示（うち2027年度確認済み ' + confirmed + '件）');
+      return;
+    }
     if (!allRecords.length) {
       setResultInfo('データがありません');
       return;
