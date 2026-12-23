@@ -251,13 +251,7 @@
     background: var(--primary-light); color: var(--text);
   }
   .edition-notice a, .source-link { color: #154b81; text-underline-offset: 0.15em; }
-  .reference-toggle {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 0.9rem; line-height: 1.4; cursor: pointer;
-  }
-  .reference-toggle input { width: 17px; height: 17px; accent-color: var(--primary); }
   .source-line { font-size: 0.75rem; margin: 4px 0 6px; }
-  .reference-label { color: #765015; background: #fff2d7; padding: 3px 6px; border-radius: 4px; }
   .search-modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; }
   .search-modes [aria-pressed="true"] {
     background: var(--primary); border-color: var(--primary); color: #fff;
@@ -302,7 +296,6 @@
 
 <main>
 <p class="edition-notice">
-  中央教育研究所の2027年度採択表を収録しています。「2026年度の参考情報も表示」を選ぶと、前年版にのみ掲載されている学校も検索できます。
   <a href="https://www.chuoh-kyouiku.co.jp/support/adoption.php" target="_blank" rel="noopener">中央教育研究所の都道府県別採択表</a>
 </p>
 <div class="search-modes" role="group" aria-label="検索方法">
@@ -324,10 +317,6 @@
     <button type="button" class="filter-btn" data-filter="公立" aria-pressed="false">公立</button>
     <button type="button" class="filter-btn" data-filter="国私立" aria-pressed="false">国私立</button>
   </div>
-  <label class="reference-toggle">
-    <input type="checkbox" id="includeReference">
-    2026年度の参考情報も表示
-  </label>
 </div>
 
 <div class="result-info" id="resultInfo" role="status">読み込み中...</div>
@@ -355,6 +344,6 @@
 </section>
 </main>
 
-<script src="../js/app.js?v=reverse-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
+<script src="../js/app.js?v=reverse-2" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
 </body>
 </html>

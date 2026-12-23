@@ -7,7 +7,6 @@
   const readingsPath = script?.dataset.readings;
   let readings = {};
   let sources = {};
-  let referenceCount = 0;
   let ready = false;
   let allRecords = [];
   let filteredRecords = [];
@@ -17,8 +16,7 @@
     keyword: '',
     normalizedKeyword: '',
     prefecture: '',
-    schoolType: 'all',
-    includeReference: false
+    schoolType: 'all'
   };
 
   const ELEM_ORDER = [
@@ -183,15 +181,6 @@
     const searchInput = document.getElementById('searchInput');
     const prefSelect = document.getElementById('prefSelect');
     const filterButtons = document.querySelectorAll('.filter-btn[data-filter]');
-    const referenceToggle = document.getElementById('includeReference');
-
-    if (referenceToggle) {
-      state.includeReference = referenceToggle.checked;
-      referenceToggle.addEventListener('change', function () {
-        state.includeReference = referenceToggle.checked;
-        applyFilters();
-      });
-    }
 
     if (searchInput) {
       searchInput.addEventListener('input', function (e) {
@@ -240,8 +229,9 @@
       readings = readingIndex;
       const baselineRecords = normalizeDB(rawDB, edition ? edition.records : {});
       const addedRecords = edition ? normalizeDB(edition.additions, edition.records) : [];
-      referenceCount = baselineRecords.length;
-      allRecords = baselineRecords.concat(addedRecords).sort(compareRecords);
+      allRecords = baselineRecords.concat(addedRecords)
+        .filter(record => !edition || hasConfirmedAdoption(record))
+        .sort(compareRecords);
       ready = true;
       applyFilters();
       reverseSearch?.load(allRecords);
@@ -479,9 +469,7 @@
     }
 
     filteredRecords = allRecords.filter(function (record) {
-      return matchPrefecture(record) && matchSchoolType(record) &&
-        (!adoptionsPath || state.includeReference || hasConfirmedAdoption(record)) &&
-        matchKeyword(record);
+      return matchPrefecture(record) && matchSchoolType(record) && matchKeyword(record);
     });
 
     updateResultInfo(false);
@@ -573,7 +561,7 @@
   }
 
   function canShowSection(confirmedAdoption) {
-    return !adoptionsPath || state.includeReference || Boolean(confirmedAdoption);
+    return !adoptionsPath || Boolean(confirmedAdoption);
   }
 
   function renderResults(isInitialState) {
@@ -594,9 +582,7 @@
       resultsEl.innerHTML = `
         <div class="no-results">
           <span>🔍</span>
-          ${adoptionsPath && !state.includeReference
-            ? '条件に一致する2027年度の確認済みデータがありません。2026年度の参考情報も検索できます。'
-            : '該当するデータがありません'}
+          該当するデータがありません
         </div>
       `;
       return;
@@ -632,8 +618,8 @@
     if (adoptionsPath && (!Object.keys(subjects).length || !canShowSection(adoption))) return '';
 
     const sourceLine = adoption
-      ? `<p class="source-line">2027年度確認済み · <a class="source-link" href="${escapeHtml(adoption.url)}" target="_blank" rel="noopener">${escapeHtml(adoption.label)}</a></p>`
-      : adoptionsPath ? '<p class="source-line"><span class="reference-label">2026年度参考・2027年度未確認</span></p>' : '';
+      ? `<p class="source-line"><a class="source-link" href="${escapeHtml(adoption.url)}" target="_blank" rel="noopener">${escapeHtml(adoption.label)}</a></p>`
+      : '';
 
     const entries = Object.keys(subjects).map(function (key) {
       return [key, subjects[key]];
@@ -824,12 +810,8 @@
 
   function updateResultInfo(isInitialState) {
     if (adoptionsPath) {
-      const records = isInitialState ? allRecords : filteredRecords;
-      const confirmed = records.filter(hasConfirmedAdoption).length.toLocaleString('ja-JP');
-      const count = records.length.toLocaleString('ja-JP');
-      setResultInfo(isInitialState
-        ? '2027年度 ' + confirmed + '件 ／ 2026年度 ' + referenceCount.toLocaleString('ja-JP') + '件'
-        : count + '件表示（うち2027年度確認済み ' + confirmed + '件）');
+      const count = (isInitialState ? allRecords : filteredRecords).length.toLocaleString('ja-JP');
+      setResultInfo(isInitialState ? '全' + count + '件' : count + '件を表示');
       return;
     }
     if (!allRecords.length) {
