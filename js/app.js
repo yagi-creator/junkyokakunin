@@ -11,6 +11,7 @@
   let ready = false;
   let allRecords = [];
   let filteredRecords = [];
+  let reverseSearch;
 
   const state = {
     keyword: '',
@@ -28,6 +29,21 @@
     '英語', '数学', '国語', '理科', '地理', '歴史', '公民',
   ];
 
+  const PUBLISHER_LABELS = {
+    東書: '東京書籍',
+    教出: '教育出版',
+    光村: '光村図書',
+    開隆堂: '開隆堂出版',
+    日文: '日本文教出版',
+    学図: '学校図書',
+    大日本: '大日本図書',
+    信教: '信州教育出版社',
+    数研: '数研出版',
+    帝国: '帝国書院',
+    山川: '山川出版社',
+    令書: '令和書籍'
+  };
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startApp);
   } else {
@@ -36,13 +52,137 @@
 
   function startApp() {
     bindEvents();
+    const reversePanel = document.getElementById('reverseSearch');
+    if (reversePanel) reverseSearch = bindReverseSearch(reversePanel);
     loadDB();
+  }
+
+  function bindReverseSearch(panel) {
+    const forwardPanel = document.getElementById('forwardSearch');
+    const forwardButton = document.getElementById('forwardMode');
+    const reverseButton = document.getElementById('reverseMode');
+    const level = document.getElementById('reverseLevel');
+    const subject = document.getElementById('reverseSubject');
+    const publisher = document.getElementById('reversePublisher');
+    const resultInfo = document.getElementById('reverseResultInfo');
+    const results = document.getElementById('reverseResults');
+    let areas = [];
+  
+    function showMode(reverse) {
+      forwardPanel.hidden = reverse;
+      panel.hidden = !reverse;
+      forwardButton.setAttribute('aria-pressed', String(!reverse));
+      reverseButton.setAttribute('aria-pressed', String(reverse));
+    }
+  
+    function subjectPublisher(record, subjectName) {
+      const key = level.value;
+      if (!record[key + 'Adoption']) return '';
+      return record[key][subjectName]?.publisher || '';
+    }
+  
+    function updateSubjects() {
+      const names = new Set();
+      for (const record of areas) {
+        const key = level.value;
+        if (!record[key + 'Adoption']) continue;
+        for (const [name, value] of Object.entries(record[key])) {
+          if (value.publisher) names.add(name);
+        }
+      }
+      const entries = [...names].map(name => [name, formatSubjectLabel(name)]);
+      const options = sortSubjectEntries(entries, level.value === 'junior');
+      setOptions(subject, options);
+      updatePublishers();
+    }
+  
+    function updatePublishers() {
+      const values = new Set();
+      for (const record of areas) {
+        const value = subjectPublisher(record, subject.value);
+        if (value) values.add(value);
+      }
+      const options = [...values].map(value => [value, PUBLISHER_LABELS[value] || value])
+        .sort((a, b) => a[1].localeCompare(b[1], 'ja'));
+      setOptions(publisher, options, '出版社を選択');
+      renderMatches();
+    }
+  
+    function setOptions(select, options, placeholder) {
+      const previous = select.value;
+      const placeholderHtml = placeholder ? `<option value="">${escapeHtml(placeholder)}</option>` : '';
+      select.innerHTML = placeholderHtml + options.map(([value, label]) =>
+        `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+      select.value = options.some(([value]) => value === previous)
+        ? previous
+        : placeholder ? '' : options[0]?.[0] || '';
+      select.disabled = options.length === 0;
+    }
+  
+    function renderMatches() {
+      if (!publisher.value) {
+        resultInfo.textContent = '出版社を選ぶと、該当する都道府県が表示されます。';
+        results.innerHTML = '';
+        return;
+      }
+  
+      const prefectures = new Map();
+      for (const record of areas) {
+        if (subjectPublisher(record, subject.value) !== publisher.value) continue;
+        if (!prefectures.has(record.prefecture)) prefectures.set(record.prefecture, new Map());
+        const locations = prefectures.get(record.prefecture);
+        const locationKey = readingKey(record.location);
+        if (!locations.has(locationKey)) {
+          locations.set(locationKey, {
+            name: record.location,
+            source: record[level.value + 'Adoption']
+          });
+        }
+      }
+  
+      const count = [...prefectures.values()].reduce((total, locations) => total + locations.size, 0);
+      resultInfo.textContent = count
+        ? `${prefectures.size}都道府県・${count.toLocaleString('ja-JP')}地域`
+        : '該当する市区町村・採択地区はありません。';
+      results.innerHTML = [...prefectures].map(([prefecture, locations]) => `
+        <details class="reverse-prefecture">
+          <summary>${escapeHtml(prefecture)} <span class="reverse-count">${locations.size}地域</span></summary>
+          <ul class="reverse-locations">
+            ${[...locations.values()].map(({name, source}) => `<li>
+              <span>${escapeHtml(name)}</span>
+              <a class="source-link" href="${escapeHtml(source.url)}" aria-label="${escapeHtml(name)}の採択表（PDF）" target="_blank" rel="noopener">採択表</a>
+            </li>`).join('')}
+          </ul>
+        </details>`).join('');
+    }
+  
+    forwardButton.addEventListener('click', () => showMode(false));
+    reverseButton.addEventListener('click', () => showMode(true));
+    level.addEventListener('change', updateSubjects);
+    subject.addEventListener('change', updatePublishers);
+    publisher.addEventListener('change', renderMatches);
+  
+    return {
+      load(records) {
+        areas = records.filter(record => record.schoolType === '公立' && !record.schoolName &&
+          record.prefecture && record.location && hasConfirmedAdoption(record));
+        if (!areas.length) {
+          resultInfo.textContent = '逆引きできる2027年度の採択データがありません。';
+          return;
+        }
+        level.disabled = false;
+        updateSubjects();
+      },
+      showError() {
+        resultInfo.textContent = '採択データを読み込めませんでした。ページを再読み込みしてください。';
+      }
+    };
   }
 
   function bindEvents() {
     const searchInput = document.getElementById('searchInput');
     const prefSelect = document.getElementById('prefSelect');
-    const filterButtons = document.querySelectorAll('.filter-btn');
+    const filterButtons = document.querySelectorAll('.filter-btn[data-filter]');
     const referenceToggle = document.getElementById('includeReference');
 
     if (referenceToggle) {
@@ -104,8 +244,10 @@
       allRecords = baselineRecords.concat(addedRecords).sort(compareRecords);
       ready = true;
       applyFilters();
+      reverseSearch?.load(allRecords);
     } catch (error) {
       console.error(error);
+      reverseSearch?.showError();
       showError('データの読み込みに失敗しました: ' + (error && error.message ? error.message : '不明なエラー'));
     }
   }

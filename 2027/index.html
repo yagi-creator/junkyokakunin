@@ -258,7 +258,31 @@
   .reference-toggle input { width: 17px; height: 17px; accent-color: var(--primary); }
   .source-line { font-size: 0.75rem; margin: 4px 0 6px; }
   .reference-label { color: #765015; background: #fff2d7; padding: 3px 6px; border-radius: 4px; }
+  .search-modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; }
+  .search-modes [aria-pressed="true"] {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+  }
+  .reverse-panel { padding: 4px 24px 24px; }
+  .reverse-fields { display: flex; gap: 12px; flex-wrap: wrap; }
+  .reverse-fields label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
+  .reverse-scope { margin-top: 12px; font-size: 0.86rem; color: var(--text-light); }
+  .reverse-result-info { margin: 8px 0 12px; font-size: 0.95rem; font-weight: 600; }
+  .reverse-results { display: grid; gap: 8px; max-width: 52rem; }
+  .reverse-prefecture { border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .reverse-prefecture summary { padding: 12px; cursor: pointer; font-weight: 600; }
+  .reverse-count { margin-inline-start: 0.5em; font-weight: 400; color: var(--primary); }
+  .reverse-locations { list-style: none; padding: 0 12px; margin: 0; }
+  .reverse-locations li {
+    display: flex; gap: 12px; justify-content: space-between; align-items: baseline;
+    padding: 8px 0; border-top: 1px solid var(--border);
+  }
+  .reverse-locations a { flex-shrink: 0; font-size: 0.85rem; }
   @media (max-width: 600px) {
+    .search-modes { padding: 10px 14px; }
+    .reverse-panel { padding: 4px 14px 20px; }
+    .reverse-fields { gap: 8px; }
+    .reverse-fields label { flex: 1 1 9rem; min-width: 0; }
+    .reverse-fields select { width: 100%; min-width: 0; }
     .edition-notice { padding: 10px 14px; }
     .results { padding: 10px 12px 24px; grid-template-columns: 1fr; }
     .search-bar { padding: 12px; }
@@ -281,6 +305,12 @@
   中央教育研究所の2027年度採択表を収録しています。「2026年度の参考情報も表示」を選ぶと、前年版にのみ掲載されている学校も検索できます。
   <a href="https://www.chuoh-kyouiku.co.jp/support/adoption.php" target="_blank" rel="noopener">中央教育研究所の都道府県別採択表</a>
 </p>
+<div class="search-modes" role="group" aria-label="検索方法">
+  <button type="button" id="forwardMode" class="filter-btn" aria-controls="forwardSearch" aria-pressed="true">地域・学校から検索</button>
+  <button type="button" id="reverseMode" class="filter-btn" aria-controls="reverseSearch" aria-pressed="false">教科・出版社から逆引き</button>
+</div>
+
+<section id="forwardSearch" aria-label="地域・学校から検索">
 <div class="search-bar">
   <div class="search-wrap">
     <input type="text" id="searchInput" aria-label="市区町村名・学校名で検索" placeholder="市区町村名・学校名（かなでも検索）" autocomplete="off">
@@ -302,8 +332,29 @@
 
 <div class="result-info" id="resultInfo" role="status">読み込み中...</div>
 <div class="results" id="results"></div>
+</section>
+
+<section id="reverseSearch" class="reverse-panel" aria-label="教科・出版社から逆引き" hidden>
+  <div class="reverse-fields">
+    <label for="reverseLevel">校種
+      <select id="reverseLevel" disabled>
+        <option value="elementary">小学校</option>
+        <option value="junior" selected>中学校</option>
+      </select>
+    </label>
+    <label for="reverseSubject">教科
+      <select id="reverseSubject" disabled><option value="">教科を選択</option></select>
+    </label>
+    <label for="reversePublisher">出版社
+      <select id="reversePublisher" disabled><option value="">出版社を選択</option></select>
+    </label>
+  </div>
+  <p class="reverse-scope">2027年度の公立の市区町村・採択地区が対象です。</p>
+  <p class="reverse-result-info" id="reverseResultInfo" role="status">読み込み中...</p>
+  <div id="reverseResults" class="reverse-results"></div>
+</section>
 </main>
 
-<script src="../js/app.js?v=kana-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
+<script src="../js/app.js?v=reverse-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
 </body>
 </html>
