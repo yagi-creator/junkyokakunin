@@ -68,6 +68,19 @@
     国私立: { color: 'private', order: 4 }
   };
 
+  const PREFECTURE_REGIONS = new Map(Object.entries({
+    hokkaido: ['北海道'],
+    tohoku: ['青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県'],
+    kanto: ['茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県'],
+    koshinetsu: ['新潟県', '山梨県', '長野県'],
+    hokuriku: ['富山県', '石川県', '福井県'],
+    tokai: ['岐阜県', '静岡県', '愛知県', '三重県'],
+    kinki: ['滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県'],
+    chugoku: ['鳥取県', '島根県', '岡山県', '広島県', '山口県'],
+    shikoku: ['徳島県', '香川県', '愛媛県', '高知県'],
+    kyushu: ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県']
+  }).flatMap(([region, prefectures]) => prefectures.map(prefecture => [prefecture, region])));
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startApp);
   } else {
@@ -684,6 +697,8 @@
 
   function renderCard(record) {
     const badge = ESTABLISHMENT_BADGES[record.establishment];
+    const prefectureRegion = adoptionsPath && PREFECTURE_REGIONS.get(record.prefecture);
+    const prefectureClass = prefectureRegion ? ' pref-tag-' + prefectureRegion : '';
     const titleClass = record.schoolType === '公立' && record.establishment !== '公立' ? ' card-title-' + badge.color : '';
     const chu3English = getChu3EnglishPublisher(record);
     const locationNote = buildLocationNote(record);
@@ -694,7 +709,7 @@
           <div class="card-title${titleClass}">${escapeHtml(record.displayName)}</div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
             <span class="tag tag-${badge.color}">${escapeHtml(record.establishment)}</span>
-            ${record.prefecture ? `<span class="pref-tag">${escapeHtml(record.prefecture)}</span>` : ''}
+            ${record.prefecture ? `<span class="pref-tag${prefectureClass}">${escapeHtml(record.prefecture)}</span>` : ''}
           </div>
         </div>
         <div class="card-body">
