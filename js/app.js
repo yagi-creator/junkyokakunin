@@ -53,19 +53,19 @@
   const SCHOOL_OWNER_PREFIX = /^(市立|区立|町立|村立|組合立|都立|道立|府立|県立|私立|国立)\s+/u;
 
   const ESTABLISHMENT_BADGES = {
-    公立: { color: 'public', order: 0 },
-    市立: { color: 'public', order: 0 },
-    区立: { color: 'public', order: 0 },
-    町立: { color: 'public', order: 0 },
-    村立: { color: 'public', order: 0 },
-    組合立: { color: 'public', order: 0 },
-    都立: { color: 'prefectural', order: 1 },
-    道立: { color: 'prefectural', order: 1 },
-    府立: { color: 'prefectural', order: 1 },
-    県立: { color: 'prefectural', order: 1 },
-    私立: { color: 'private', order: 2 },
-    国立: { color: 'private', order: 3 },
-    国私立: { color: 'private', order: 4 }
+    公立: { group: 'public', order: 0 },
+    市立: { group: 'public', order: 0 },
+    区立: { group: 'public', order: 0 },
+    町立: { group: 'public', order: 0 },
+    村立: { group: 'public', order: 0 },
+    組合立: { group: 'public', order: 0 },
+    都立: { group: 'prefectural', order: 1 },
+    道立: { group: 'prefectural', order: 1 },
+    府立: { group: 'prefectural', order: 1 },
+    県立: { group: 'prefectural', order: 1 },
+    私立: { group: 'private', order: 2 },
+    国立: { group: 'private', order: 3 },
+    国私立: { group: 'private', order: 4 }
   };
 
   const PREFECTURE_REGIONS = new Map(Object.entries({
@@ -572,8 +572,9 @@
   }
 
   function matchSchoolType(record) {
-    if (state.schoolType === 'all') return true;
-    return record.schoolType === state.schoolType;
+    const filter = state.schoolType;
+    return filter === 'all' || filter === record.schoolType ||
+      filter === ESTABLISHMENT_BADGES[record.establishment].group;
   }
 
   function matchKeyword(record) {
@@ -699,16 +700,16 @@
     const badge = ESTABLISHMENT_BADGES[record.establishment];
     const prefectureRegion = adoptionsPath && PREFECTURE_REGIONS.get(record.prefecture);
     const prefectureClass = prefectureRegion ? ' pref-tag-' + prefectureRegion : '';
-    const titleClass = record.schoolType === '公立' && record.establishment !== '公立' ? ' card-title-' + badge.color : '';
+    const titleClass = record.schoolType === '公立' && record.establishment !== '公立' ? ' card-title-' + badge.group : '';
     const chu3English = getChu3EnglishPublisher(record);
     const locationNote = buildLocationNote(record);
 
     return `
-      <div class="card${adoptionsPath ? ' card-' + badge.color : ''}">
+      <div class="card${adoptionsPath ? ' card-' + badge.group : ''}">
         <div class="card-header">
           <div class="card-title${titleClass}">${escapeHtml(record.displayName)}</div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-            <span class="tag tag-${badge.color}">${escapeHtml(record.establishment)}</span>
+            <span class="tag tag-${badge.group}">${escapeHtml(record.establishment)}</span>
             ${record.prefecture ? `<span class="pref-tag${prefectureClass}">${escapeHtml(record.prefecture)}</span>` : ''}
           </div>
         </div>
