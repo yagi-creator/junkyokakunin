@@ -20,6 +20,7 @@
     --card-private: #f6effb;
     --card-private-border: #dac4e9;
     --tag-public: #286249;
+    --tag-prefectural: #245380;
     --tag-private: #694179;
     --tag-prefecture: #4c5850;
     --elem-color: #605c32;
@@ -158,6 +159,8 @@
     font-size: 0.95rem;
     flex: 1;
   }
+  .card-title-public { color: var(--tag-public); }
+  .card-title-prefectural { color: var(--tag-prefectural); }
   .tag {
     font-size: 0.7rem;
     padding: 2px 8px;
@@ -166,6 +169,7 @@
     white-space: nowrap;
   }
   .tag-public { background: var(--tag-public); color: #fff; }
+  .tag-prefectural { background: var(--tag-prefectural); color: #fff; }
   .tag-private { background: var(--tag-private); color: #fff; }
   .pref-tag {
     font-size: 0.72rem;
@@ -354,6 +358,6 @@
 </section>
 </main>
 
-<script src="../js/app.js?v=location-prefix-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
+<script src="../js/app.js?v=school-establishment-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
 </body>
 </html>
