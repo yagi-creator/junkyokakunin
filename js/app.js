@@ -50,6 +50,24 @@
     'LCA国際小学校'
   ]);
 
+  const SCHOOL_OWNER_PREFIX = /^(市立|区立|町立|村立|組合立|都立|道立|府立|県立|私立|国立)\s+/u;
+
+  const ESTABLISHMENT_BADGES = {
+    公立: { color: 'public', order: 0 },
+    市立: { color: 'public', order: 0 },
+    区立: { color: 'public', order: 0 },
+    町立: { color: 'public', order: 0 },
+    村立: { color: 'public', order: 0 },
+    組合立: { color: 'public', order: 0 },
+    都立: { color: 'prefectural', order: 1 },
+    道立: { color: 'prefectural', order: 1 },
+    府立: { color: 'prefectural', order: 1 },
+    県立: { color: 'prefectural', order: 1 },
+    私立: { color: 'private', order: 2 },
+    国立: { color: 'private', order: 3 },
+    国私立: { color: 'private', order: 4 }
+  };
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startApp);
   } else {
@@ -207,9 +225,7 @@
   }
 
   function isPrivateSchool(record) {
-    if (record.schoolType !== '国私立') return false;
-    const name = record.schoolName.normalize('NFKC');
-    return /^私立\s/u.test(name) || PRIVATE_SCHOOL_NAMES.has(name);
+    return record.schoolType === '国私立' && record.establishment === '私立';
   }
 
   function bindEvents() {
@@ -325,12 +341,15 @@
     const location = normalizeText(adoption.location || item.location);
     const schoolName = normalizeText(adoption.schoolName || item.schoolName);
     const schoolType = normalizeSchoolType(item.schoolType);
+    const ownerPrefix = schoolName.match(SCHOOL_OWNER_PREFIX);
+    const establishment = ownerPrefix?.[1] || getEstablishment(schoolType, schoolName, prefecture, location);
     const aliases = Array.isArray(adoption.aliases) ? adoption.aliases : [];
 
     const elementaryRaw = elementaryAdoption?.subjects || (isPlainObject(item.elementary) ? item.elementary : {});
     const juniorRaw = juniorAdoption?.subjects || (isPlainObject(item.junior) ? item.junior : {});
 
-    const displayName = schoolName || location || '名称未設定';
+    const displayName = (ownerPrefix ? schoolName.slice(ownerPrefix[0].length) : schoolName) ||
+      location || '名称未設定';
 
     return {
       id: id,
@@ -346,12 +365,23 @@
       schoolName: schoolName,
       displayOrder: toNumber(item.displayOrder, 9999),
       schoolType: schoolType,
+      establishment: establishment,
       elementaryRaw: elementaryRaw,
       juniorRaw: juniorRaw,
       elementary: normalizeSubjects(elementaryRaw),
       junior: normalizeSubjects(juniorRaw),
       displayName: displayName
     };
+  }
+
+  function getEstablishment(schoolType, schoolName, prefecture, location) {
+    if (schoolType === '国私立' && PRIVATE_SCHOOL_NAMES.has(schoolName.normalize('NFKC'))) return '私立';
+    if (schoolType !== '公立' || schoolName) return schoolType;
+
+    const district = readingKey(location);
+    if (/市(?:.+区)?$/u.test(district)) return '市立';
+    if (prefecture === '東京都' && district.endsWith('区')) return '区立';
+    return '公立';
   }
 
   function resolveAdoption(subjects, sourceId) {
@@ -505,7 +535,7 @@
 
     filteredRecords = allRecords.filter(function (record) {
       return matchPrefecture(record) && matchSchoolType(record) && matchKeyword(record);
-    });
+    }).sort((a, b) => ESTABLISHMENT_BADGES[a.establishment].order - ESTABLISHMENT_BADGES[b.establishment].order);
 
     updateResultInfo(false);
     renderResults(false);
@@ -587,7 +617,7 @@
 
   function schoolReadingKey(value) {
     const name = normalizeText(value).normalize('NFKC');
-    return readingKey(name.replace(/^(?:私立|国立|府立|県立|道立|都立|市立|区立|町立|村立|組合立)\s+/u, ''));
+    return readingKey(name.replace(SCHOOL_OWNER_PREFIX, ''));
   }
 
   function buildSearchText(record) {
@@ -608,6 +638,7 @@
     return [
       record.schoolName,
       record.schoolType,
+      record.establishment,
       ...(record.schoolName ? record.aliases : []),
       elementaryText,
       juniorText,
@@ -653,15 +684,17 @@
 
   function renderCard(record) {
     const type = record.schoolType === '公立' ? 'public' : 'private';
+    const badge = ESTABLISHMENT_BADGES[record.establishment];
+    const titleClass = type === 'public' && record.establishment !== '公立' ? ' card-title-' + badge.color : '';
     const chu3English = getChu3EnglishPublisher(record);
     const locationNote = buildLocationNote(record);
 
     return `
       <div class="card${adoptionsPath ? ' card-' + type : ''}">
         <div class="card-header">
-          <div class="card-title">${escapeHtml(record.displayName)}</div>
+          <div class="card-title${titleClass}">${escapeHtml(record.displayName)}</div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-            <span class="tag tag-${type}">${escapeHtml(record.schoolType)}</span>
+            <span class="tag tag-${badge.color}">${escapeHtml(record.establishment)}</span>
             ${record.prefecture ? `<span class="pref-tag">${escapeHtml(record.prefecture)}</span>` : ''}
           </div>
         </div>
