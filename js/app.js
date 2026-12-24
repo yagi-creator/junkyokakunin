@@ -683,14 +683,13 @@
   }
 
   function renderCard(record) {
-    const type = record.schoolType === '公立' ? 'public' : 'private';
     const badge = ESTABLISHMENT_BADGES[record.establishment];
-    const titleClass = type === 'public' && record.establishment !== '公立' ? ' card-title-' + badge.color : '';
+    const titleClass = record.schoolType === '公立' && record.establishment !== '公立' ? ' card-title-' + badge.color : '';
     const chu3English = getChu3EnglishPublisher(record);
     const locationNote = buildLocationNote(record);
 
     return `
-      <div class="card${adoptionsPath ? ' card-' + type : ''}">
+      <div class="card${adoptionsPath ? ' card-' + badge.color : ''}">
         <div class="card-header">
           <div class="card-title${titleClass}">${escapeHtml(record.displayName)}</div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
