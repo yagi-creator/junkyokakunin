@@ -65,8 +65,9 @@
   }
   .search-wrap {
     position: relative;
-    flex: 1;
-    min-width: 200px;
+    flex: 1 1 12rem;
+    min-width: 0;
+    max-width: 28rem;
   }
   .search-wrap::before {
     content: '🔍';
@@ -103,7 +104,9 @@
   select:focus { border-color: var(--primary); }
   .filter-btns {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
+    max-width: 100%;
   }
   .filter-btn {
     padding: 8px 14px;
@@ -120,6 +123,37 @@
     background: var(--primary);
     color: white;
     border-color: var(--primary);
+  }
+  .filter-btns .filter-btn {
+    --filter-color: var(--text-light);
+    --filter-background: var(--primary-light);
+    --filter-border: var(--border);
+    background-color: var(--filter-background);
+    border-color: var(--filter-border);
+    color: var(--filter-color);
+    font-weight: 600;
+    min-height: 40px;
+    padding: 7px 10px;
+  }
+  .filter-btns [data-filter="public"] {
+    --filter-color: var(--tag-public);
+    --filter-background: var(--card-public);
+    --filter-border: var(--card-public-border);
+  }
+  .filter-btns [data-filter="prefectural"] {
+    --filter-color: var(--tag-prefectural);
+    --filter-background: var(--card-prefectural);
+    --filter-border: var(--card-prefectural-border);
+  }
+  .filter-btns [data-filter="private"] {
+    --filter-color: var(--tag-private);
+    --filter-background: var(--card-private);
+    --filter-border: var(--card-private-border);
+  }
+  .filter-btns .filter-btn.active {
+    background-color: var(--filter-color);
+    border-color: var(--filter-color);
+    color: white;
   }
   .result-info {
     padding: 10px 24px;
@@ -307,6 +341,9 @@
     .edition-notice { padding: 10px 14px; }
     .results { padding: 10px 12px 24px; grid-template-columns: 1fr; }
     .search-bar { padding: 12px; }
+    .search-wrap { flex-basis: 0; max-width: none; }
+    .filter-btns { flex-basis: 100%; }
+    .filter-btns .filter-btn { padding-inline: 8px; }
     header { padding: 14px; }
     header h1 { font-size: 1.1rem; }
     .subjects.jhs { grid-template-columns: repeat(4, 1fr); }
@@ -333,7 +370,7 @@
 <section id="forwardSearch" aria-label="地域・学校から検索">
 <div class="search-bar">
   <div class="search-wrap">
-    <input type="text" id="searchInput" aria-label="市区町村名・学校名で検索" placeholder="市区町村名・学校名（かなでも検索）" autocomplete="off">
+    <input type="text" id="searchInput" aria-label="市区町村名・学校名で検索" placeholder="地域・学校名（かな可）" autocomplete="off">
   </div>
   <select id="prefSelect" aria-label="都道府県">
     <option value="">全都道府県</option>
@@ -341,8 +378,9 @@
   </select>
   <div class="filter-btns" role="group" aria-label="学校の種別">
     <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">すべて</button>
-    <button type="button" class="filter-btn" data-filter="公立" aria-pressed="false">公立</button>
-    <button type="button" class="filter-btn" data-filter="国私立" aria-pressed="false">国私立</button>
+    <button type="button" class="filter-btn" data-filter="public" aria-pressed="false">市区立</button>
+    <button type="button" class="filter-btn" data-filter="prefectural" aria-pressed="false">都道府県立</button>
+    <button type="button" class="filter-btn" data-filter="private" aria-pressed="false">私国立</button>
   </div>
 </div>
 
@@ -371,6 +409,6 @@
 </section>
 </main>
 
-<script src="../js/app.js?v=prefecture-colors-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
+<script src="../js/app.js?v=school-filters-1" data-readings="../data/readings.json" data-reference="../data/db.json" data-adoptions="./adoptions.json" defer></script>
 </body>
 </html>
