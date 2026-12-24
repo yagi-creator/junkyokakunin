@@ -11,6 +11,7 @@
   let allRecords = [];
   let filteredRecords = [];
   let reverseSearch;
+  let cardPreviewEnabled = false;
 
   const state = {
     keyword: '',
@@ -89,9 +90,51 @@
 
   function startApp() {
     bindEvents();
+    cardPreviewEnabled = bindCardPreview();
     const reversePanel = document.getElementById('reverseSearch');
     if (reversePanel) reverseSearch = bindReverseSearch(reversePanel);
     loadDB();
+  }
+
+  function bindCardPreview() {
+    const dialog = document.getElementById('cardPreview');
+    if (typeof dialog?.showModal !== 'function') return false;
+
+    const desktop = window.matchMedia('(min-width: 769px) and (hover: hover) and (pointer: fine)');
+    const results = document.getElementById('results');
+    const content = dialog.querySelector('.card-preview-content');
+    let opener;
+    let backdropPressed = false;
+
+    results.addEventListener('click', event => {
+      const trigger = event.target.closest('.card-preview-trigger');
+      if (!trigger || !desktop.matches || dialog.open) return;
+
+      const card = trigger.closest('.card').cloneNode(true);
+      card.querySelector('.card-preview-trigger').remove();
+      card.querySelector('.card-title').id = 'cardPreviewTitle';
+      content.replaceChildren(card);
+      opener = trigger;
+      dialog.showModal();
+    });
+
+    dialog.addEventListener('pointerdown', event => {
+      backdropPressed = event.target === dialog;
+    });
+    dialog.addEventListener('click', event => {
+      if (backdropPressed && event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      content.replaceChildren();
+      backdropPressed = false;
+      if (desktop.matches) opener?.focus({ preventScroll: true });
+      opener = null;
+    });
+    desktop.addEventListener('change', () => {
+      if (!desktop.matches && dialog.open) dialog.close();
+    });
+
+    return true;
   }
 
   function bindReverseSearch(panel) {
@@ -718,6 +761,7 @@
           ${renderSchoolSection('📖 中学校', 'jhs', record.junior, true, chu3English, record.juniorAdoption)}
           ${locationNote ? `<p class="location-note">📍 ${escapeHtml(locationNote)}</p>` : ''}
         </div>
+        ${cardPreviewEnabled ? `<button type="button" class="card-preview-trigger" aria-haspopup="dialog" aria-controls="cardPreview" aria-label="${escapeHtml(record.displayName)}を拡大表示"></button>` : ''}
       </div>
     `;
   }
