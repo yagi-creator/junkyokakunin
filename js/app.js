@@ -337,7 +337,8 @@
       elementaryAdoption: elementaryAdoption,
       juniorAdoption: juniorAdoption,
       aliases: aliases,
-      searchReadings: lookupReadings(prefecture, location, schoolName, aliases),
+      locationSearchTerms: buildLocationSearchTerms(prefecture, schoolName ? [location] : [location, ...aliases]),
+      schoolSearchReadings: lookupSchoolReadings(prefecture, schoolName, aliases),
       prefectureCode: toNumber(item.prefectureCode, 9999),
       prefecture: prefecture,
       adoptionAreaCode: toNumber(item.adoptionAreaCode, 9999),
@@ -533,23 +534,51 @@
   }
 
   function matchKeyword(record) {
-    if (!state.normalizedKeyword) return true;
-    if (record.searchReadings.some(reading => reading.includes(state.normalizedKeyword))) return true;
-    return normalizeSearch(buildSearchText(record)).includes(state.normalizedKeyword);
+    const keyword = state.normalizedKeyword;
+    if (!keyword) return true;
+
+    const locationKeyword = readingKey(keyword);
+    if (locationKeyword && record.locationSearchTerms.some(term => term.startsWith(locationKeyword))) return true;
+    if (record.schoolSearchReadings.some(reading => reading.includes(keyword))) return true;
+    return normalizeSearch(buildSearchText(record)).includes(keyword);
   }
 
-  function lookupReadings(prefecture, location, schoolName, aliases) {
-    const locations = readings.locations?.[prefecture];
-    const schools = readings.schools?.[prefecture];
-    const result = [
-      readings.prefectures?.[prefecture],
-      locations?.[readingKey(location)],
-      schools?.[schoolReadingKey(schoolName)]
-    ];
-    for (const alias of aliases) {
-      result.push(locations?.[readingKey(alias)], schools?.[schoolReadingKey(alias)]);
+  function buildLocationSearchTerms(prefecture, names) {
+    const prefectureReading = readings.prefectures?.[prefecture] || '';
+    const locations = readings.locations?.[prefecture] || {};
+    const terms = [prefecture, prefectureReading];
+
+    for (const name of names) {
+      const location = readingKey(name);
+      if (!location) continue;
+
+      const reading = locations[location] || '';
+      terms.push(location, prefecture + location);
+      if (reading) terms.push(reading, prefectureReading + reading);
+
+      // 郡名や政令指定都市名を省いた町村名・区名でも検索できるようにする。
+      const county = location.match(/^(.+郡)(.+[町村])$/u);
+      const subdivision = county || location.match(/^(.+市)(.+区)$/u);
+      if (!subdivision) continue;
+
+      const [, parent, municipality] = subdivision;
+      const parentReading = locations[parent];
+      const shortReading = parentReading && reading.startsWith(parentReading)
+        ? reading.slice(parentReading.length)
+        : locations[municipality] || (county ? reading.match(/^.+?ぐん(.+)$/u)?.[1] : '');
+      terms.push(municipality, shortReading);
     }
-    return result.filter(value => typeof value === 'string' && value).map(normalizeSearch);
+
+    return [...new Set(terms.filter(Boolean).map(term => normalizeSearch(term.toLowerCase())))];
+  }
+
+  function lookupSchoolReadings(prefecture, schoolName, aliases) {
+    if (!schoolName) return [];
+    const schools = readings.schools?.[prefecture];
+    return [schoolName, ...aliases]
+      .map(name => schools?.[schoolReadingKey(name)])
+      .filter(Boolean)
+      .map(normalizeSearch);
   }
 
   function readingKey(value) {
@@ -577,12 +606,9 @@
     const chu3English = canShowSection(record.juniorAdoption) ? getChu3EnglishPublisher(record) : '';
 
     return [
-      record.prefecture,
-      record.location,
       record.schoolName,
-      record.displayName,
       record.schoolType,
-      ...record.aliases,
+      ...(record.schoolName ? record.aliases : []),
       elementaryText,
       juniorText,
       chu3English
